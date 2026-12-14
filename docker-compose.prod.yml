@@ -1,0 +1,193 @@
+version: "3.9"
+
+# OmniMedia Studio v3.0 - Production Docker Compose Topology
+# Stack: PostgreSQL 16 (pgvector) + Redis 7 + MinIO (S3) + Backend Control Plane + Scalable Render Workers + Optional Executor Agent
+
+x-app-env: &app-env
+  OMNI_ENV: production
+  OMNI_HOST: 0.0.0.0
+  OMNI_PORT: "8000"
+  OMNI_PUBLIC_BASE_URL: ${OMNI_PUBLIC_BASE_URL:-http://127.0.0.1:8000}
+  OMNI_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-omni}:${POSTGRES_PASSWORD:-omni_change_me}@postgres:5432/${POSTGRES_DB:-omnimedia}
+  OMNI_REDIS_URL: redis://redis:6379/0
+  OMNI_STORAGE_BACKEND: s3
+  OMNI_LOCAL_STORAGE_DIR: /app/data/media
+  OMNI_SIGNED_URL_TTL_SECONDS: ${OMNI_SIGNED_URL_TTL_SECONDS:-3600}
+  OMNI_S3_BUCKET: ${OMNI_S3_BUCKET:-omnimedia-assets}
+  OMNI_S3_ENDPOINT_URL: http://minio:9000
+  OMNI_S3_ACCESS_KEY: ${MINIO_ROOT_USER:-omni_minio_admin}
+  OMNI_S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-omni_minio_change_me}
+  OMNI_S3_REGION: ${OMNI_S3_REGION:-us-east-1}
+  OMNI_SECRET_KEY: ${OMNI_SECRET_KEY:-replace-with-strong-jwt-secret-key-min-32-chars}
+  OMNI_MASTER_ENCRYPTION_KEY: ${OMNI_MASTER_ENCRYPTION_KEY:-replace-with-strong-aes256-master-key-32-chars}
+  OMNI_DEV_AUTO_LOGIN: ${OMNI_DEV_AUTO_LOGIN:-false}
+  OMNI_BOOTSTRAP_ADMIN_USERNAME: ${OMNI_BOOTSTRAP_ADMIN_USERNAME:-admin}
+  OMNI_BOOTSTRAP_ADMIN_PASSWORD: ${OMNI_BOOTSTRAP_ADMIN_PASSWORD:-change-me-on-first-boot}
+  OMNI_LLM_PROVIDER: ${OMNI_LLM_PROVIDER:-openai_compat}
+  OMNI_LLM_API_KEY: ${OMNI_LLM_API_KEY:-}
+  OMNI_LLM_BASE_URL: ${OMNI_LLM_BASE_URL:-https://api.openai.com/v1}
+  OMNI_LLM_FAST_MODEL: ${OMNI_LLM_FAST_MODEL:-gpt-4o-mini}
+  OMNI_LLM_STRONG_MODEL: ${OMNI_LLM_STRONG_MODEL:-gpt-4o}
+  OMNI_VLM_MODEL: ${OMNI_VLM_MODEL:-gpt-4o}
+  OMNI_EMBEDDING_MODEL: ${OMNI_EMBEDDING_MODEL:-text-embedding-3-small}
+  OMNI_DAG_MAX_CONCURRENCY: ${OMNI_DAG_MAX_CONCURRENCY:-6}
+  OMNI_CDP_POOL_SIZE: ${OMNI_CDP_POOL_SIZE:-2}
+  OMNI_QUALITY_THRESHOLD: ${OMNI_QUALITY_THRESHOLD:-85}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: omni-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-omni}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-omni_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-omnimedia}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-omni} -d ${POSTGRES_DB:-omnimedia}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    networks:
+      - omni-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: omni-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+    networks:
+      - omni-net
+
+  minio:
+    image: minio/minio:latest
+    container_name: omni-minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-omni_minio_admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-omni_minio_change_me}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "mc ready local || curl -fsS http://127.0.0.1:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    networks:
+      - omni-net
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    container_name: omni-backend
+    restart: unless-stopped
+    shm_size: "1gb"
+    ports:
+      - "${OMNI_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      <<: *app-env
+      OMNI_ENABLE_SCHEDULER: "true"
+      OMNI_WORKER_ROLE: control_plane
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - omni-net
+
+  render-worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    restart: unless-stopped
+    shm_size: "1gb"
+    command: ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+    depends_on:
+      backend:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      <<: *app-env
+      OMNI_ENABLE_SCHEDULER: "false"
+      OMNI_WORKER_ROLE: render_worker
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    networks:
+      - omni-net
+
+  executor-agent:
+    profiles:
+      - agent
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.agent
+    restart: unless-stopped
+    shm_size: "512mb"
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      OMNI_SERVER_URL: ${OMNI_SERVER_URL:-http://backend:8000}
+      OMNI_PAIRING_TOKEN: ${OMNI_PAIRING_TOKEN:-}
+      OMNI_AGENT_REGION: ${OMNI_AGENT_REGION:-china}
+      OMNI_AGENT_CAPABILITIES: ${OMNI_AGENT_CAPABILITIES:-chrome_cdp,mobile_emu}
+      OMNI_AGENT_CACHE_DIR: /tmp/omni_cache
+    networks:
+      - omni-net
+
+volumes:
+  pg_data:
+    driver: local
+  redis_data:
+    driver: local
+  minio_data:
+    driver: local
+
+networks:
+  omni-net:
+    driver: bridge

@@ -1,0 +1,62 @@
+# syntax=docker/dockerfile:1.7
+# OmniMedia Studio v3.0 - Distributed Geo-Isolated Executor Agent Image
+# Supports Chrome CDP / Playwright publishing and Android ADB mobile emulation
+
+FROM python:3.12-slim
+
+LABEL org.opencontainers.image.title="OmniMedia Studio v3.0 Executor Agent" \
+      org.opencontainers.image.description="Distributed Executor Agent with Chrome CDP, Playwright, and Android ADB" \
+      org.opencontainers.image.version="3.0.0"
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    OMNI_SERVER_URL="http://backend:8000" \
+    OMNI_PAIRING_TOKEN="" \
+    OMNI_AGENT_REGION="china" \
+    OMNI_AGENT_CAPABILITIES="chrome_cdp,mobile_emu" \
+    OMNI_AGENT_CACHE_DIR="/tmp/omni_cache"
+
+# Install Android ADB, system Chromium, CJK fonts, and diagnostics
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    android-tools-adb \
+    chromium \
+    fonts-noto-cjk \
+    fontconfig \
+    curl \
+    ca-certificates \
+    && fc-cache -fv \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install agent Python runtime dependencies
+RUN pip install --upgrade pip \
+    && pip install --no-cache-dir \
+        "httpx>=0.27.0" \
+        "websockets>=13.0" \
+        "playwright>=1.48.0"
+
+# Install Playwright Chromium runtime + dependencies
+RUN mkdir -p "${PLAYWRIGHT_BROWSERS_PATH}" \
+    && playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root agent user
+RUN groupadd --system --gid 10002 omniagent \
+    && useradd --system --uid 10002 --gid omniagent --create-home --home-dir /home/omniagent --shell /usr/sbin/nologin omniagent
+
+WORKDIR /app
+
+COPY --chown=omniagent:omniagent executor-agent ./executor-agent
+
+RUN mkdir -p "${OMNI_AGENT_CACHE_DIR}" /home/omniagent/.omnimedia \
+    && chown -R omniagent:omniagent "${OMNI_AGENT_CACHE_DIR}" /home/omniagent /app \
+    && chmod -R a+rX "${PLAYWRIGHT_BROWSERS_PATH}"
+
+USER omniagent
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python3 /app/executor-agent/tray_app.py --check-server --server "${OMNI_SERVER_URL}" || exit 1
+
+ENTRYPOINT ["sh", "-c", "exec python3 /app/executor-agent/agent.py --server \"$OMNI_SERVER_URL\" --token \"$OMNI_PAIRING_TOKEN\" --region \"$OMNI_AGENT_REGION\" --capabilities \"$OMNI_AGENT_CAPABILITIES\""]
