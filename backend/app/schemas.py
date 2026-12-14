@@ -212,3 +212,149 @@ class SettingUpsertItem(BaseModel):
 
 class SettingsBatchRequest(BaseModel):
     items: list[SettingUpsertItem]
+
+
+# --- v3.0 Brand Intelligence, Competitor Radar & Compliance Guard ---
+
+
+class BrandDocCreateRequest(BaseModel):
+    title: str
+    doc_type: str = "brand_kit"  # brand_kit | article | pdf | product_sheet
+    content: str
+    brand_palette: dict[str, Any] = Field(default_factory=dict)
+    watermark_text: str = ""
+    enabled: bool = True
+
+
+class BrandDocUpdateRequest(BaseModel):
+    title: str | None = None
+    doc_type: str | None = None
+    content: str | None = None
+    brand_palette: dict[str, Any] | None = None
+    watermark_text: str | None = None
+    enabled: bool | None = None
+
+
+class BrandSearchRequest(BaseModel):
+    query: str
+    top_k: int = 3
+    doc_type: str | None = None
+
+
+class CompetitorCreateRequest(BaseModel):
+    platform: str
+    handle: str
+    display_name: str
+    niche: str = "ai_tech"
+    avg_engagement_rate: float = 0.05
+    enabled: bool = True
+
+
+class CompetitorPostIngestItem(BaseModel):
+    title: str
+    url: str = ""
+    views: int = 10000
+    likes: int = 800
+    engagement_rate: float | None = None
+
+
+class CompetitorScanRequest(BaseModel):
+    posts: list[CompetitorPostIngestItem] = Field(default_factory=list)
+
+
+class ComplianceRuleCreateRequest(BaseModel):
+    platform: str = "all"
+    category: str = "ad_law"  # ad_law | platform_ban | brand_taboo
+    pattern: str
+    severity: str = "warn"  # block | warn
+    replacement_hint: str = ""
+    enabled: bool = True
+
+
+class ComplianceScanRequest(BaseModel):
+    text: str
+    platform: str = "xiaohongshu"
+    auto_fix: bool = False
+
+
+# --- v3.0 Media Studio (Infographics, Storyboard Timeline & Voice/BGM) ---
+
+
+class InfographicRenderRequest(BaseModel):
+    layout: str = "comparison_chart"  # comparison_chart | timeline_flow | hero_overlay
+    theme: str = "editorial_warm"
+    title: str | None = None
+    subtitle: str = ""
+    items: list[dict[str, Any]] = Field(default_factory=list)
+    watermark_text: str = ""
+    anti_dup: bool = True
+
+
+class SceneItem(BaseModel):
+    headline: str
+    subline: str = ""
+    narration: str = ""
+    points: list[str] = Field(default_factory=list)
+    duration: float = 3.0
+    motion: str = "zoom_in"  # zoom_in | zoom_out | pan_left | pan_right
+
+
+class VoiceConfigRequest(BaseModel):
+    voice_preset: str = "zh-CN-XiaoxiaoNeural"
+    bgm_style: str = "warm_pad"  # warm_pad | tech_pulse | cinematic | none
+    speed: float = 1.0
+    enable_bgm_ducking: bool = True
+
+
+class SceneTimelineUpdateRequest(BaseModel):
+    scenes: list[SceneItem]
+    voice_config: VoiceConfigRequest | None = None
+    theme: str | None = None
+    rerender_video: bool = True
+
+
+# --- v3.0 Growth Commerce, ROI, Calendar & Collaboration Audit ---
+
+
+class ConversionLinkCreateRequest(BaseModel):
+    target_url: str
+    publish_job_id: str | None = None
+    account_id: str | None = None
+    utm_campaign: str = ""
+    short_code: str | None = None
+
+
+class LeadRecordRequest(BaseModel):
+    name: str
+    contact: str = ""
+    source_note: str = ""
+    revenue_usd: float = 0.0
+
+
+class CostRecordRequest(BaseModel):
+    master_id: str | None = None
+    variant_id: str | None = None
+    category: str = "llm"  # llm | tts | image | video
+    provider: str = ""
+    model: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float | None = None
+
+
+class CalendarRescheduleRequest(BaseModel):
+    scheduled_at: datetime
+    force: bool = False
+
+
+class AuditShareCreateRequest(BaseModel):
+    resource_type: str = "master_content"
+    resource_id: str
+    note: str = ""
+
+
+class RevisionDiffRequest(BaseModel):
+    before_text: str
+    after_text: str
+    label: str = "content"
+

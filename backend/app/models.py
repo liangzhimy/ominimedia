@@ -196,6 +196,9 @@ class ContentVariant(Base):
     editorial_report_json: Mapped[dict] = mapped_column(JSON, default=dict)
     rewrite_rounds: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(32), default="ready")  # generating | ready | needs_review | published
+    compliance_report_json: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True, default=0.0)
+    voice_config_json: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -372,3 +375,118 @@ class AppSetting(Base):
     is_secret: Mapped[bool] = mapped_column(Boolean, default=False)
     description: Mapped[str] = mapped_column(String(240), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+# --- OmniMedia Studio v3.0 Multi-Tenant Models ---
+
+
+class BrandKnowledgeDoc(Base):
+    __tablename__ = "brand_knowledge_docs"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("bkd"))
+    workspace_id: Mapped[str] = mapped_column(String(48), ForeignKey("workspaces.id"), index=True)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    doc_type: Mapped[str] = mapped_column(String(32), default="brand_kit")  # brand_kit | article | pdf | product_sheet
+    content: Mapped[str] = mapped_column(Text, default="")
+    chunks_json: Mapped[list] = mapped_column(JSON, default=list)
+    embedding_json: Mapped[list] = mapped_column(JSON, default=list)
+    brand_palette_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    watermark_text: Mapped[str] = mapped_column(String(160), default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CompetitorAccount(Base):
+    __tablename__ = "competitor_accounts"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("comp"))
+    workspace_id: Mapped[str] = mapped_column(String(48), ForeignKey("workspaces.id"), index=True)
+    platform: Mapped[str] = mapped_column(String(48), index=True)
+    handle: Mapped[str] = mapped_column(String(120), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    niche: Mapped[str] = mapped_column(String(64), default="ai_tech")
+    avg_engagement_rate: Mapped[float] = mapped_column(Float, default=0.05)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CompetitorPost(Base):
+    __tablename__ = "competitor_posts"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("cpost"))
+    workspace_id: Mapped[str] = mapped_column(String(48), ForeignKey("workspaces.id"), index=True)
+    competitor_id: Mapped[str] = mapped_column(String(48), ForeignKey("competitor_accounts.id"), index=True)
+    platform: Mapped[str] = mapped_column(String(48), index=True)
+    title: Mapped[str] = mapped_column(String(320), nullable=False)
+    url: Mapped[str] = mapped_column(String(1024), default="")
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    likes: Mapped[int] = mapped_column(Integer, default=0)
+    engagement_rate: Mapped[float] = mapped_column(Float, default=0.0)
+    outlier_multiplier: Mapped[float] = mapped_column(Float, default=1.0)
+    deconstruction_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    promoted_pattern_id: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ComplianceRule(Base):
+    __tablename__ = "compliance_rules"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("crule"))
+    workspace_id: Mapped[str] = mapped_column(String(48), ForeignKey("workspaces.id"), index=True)
+    platform: Mapped[str] = mapped_column(String(48), default="all", index=True)
+    category: Mapped[str] = mapped_column(String(32), default="ad_law")  # ad_law | platform_ban | brand_taboo
+    pattern: Mapped[str] = mapped_column(String(240), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), default="warn")  # block | warn
+    replacement_hint: Mapped[str] = mapped_column(String(240), default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ConversionLink(Base):
+    __tablename__ = "conversion_links"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("clink"))
+    workspace_id: Mapped[str] = mapped_column(String(48), ForeignKey("workspaces.id"), index=True)
+    short_code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    target_url: Mapped[str] = mapped_column(String(1024), nullable=False)
+    publish_job_id: Mapped[str | None] = mapped_column(String(48), ForeignKey("publish_jobs.id"), nullable=True, index=True)
+    account_id: Mapped[str | None] = mapped_column(String(48), ForeignKey("accounts.id"), nullable=True, index=True)
+    utm_campaign: Mapped[str] = mapped_column(String(120), default="")
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    leads_count: Mapped[int] = mapped_column(Integer, default=0)
+    revenue_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    leads_json: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CostLedger(Base):
+    __tablename__ = "cost_ledgers"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("cost"))
+    workspace_id: Mapped[str] = mapped_column(String(48), ForeignKey("workspaces.id"), index=True)
+    master_id: Mapped[str | None] = mapped_column(String(48), ForeignKey("master_contents.id"), nullable=True, index=True)
+    variant_id: Mapped[str | None] = mapped_column(String(48), ForeignKey("content_variants.id"), nullable=True, index=True)
+    category: Mapped[str] = mapped_column(String(32), default="llm")  # llm | tts | image | video
+    provider: Mapped[str] = mapped_column(String(64), default="")
+    model: Mapped[str] = mapped_column(String(120), default="")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("aud"))
+    workspace_id: Mapped[str] = mapped_column(String(48), ForeignKey("workspaces.id"), index=True)
+    actor_user_id: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    actor_name: Mapped[str] = mapped_column(String(120), default="system")
+    action: Mapped[str] = mapped_column(String(80), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(64), default="")
+    diff_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    share_token: Mapped[str | None] = mapped_column(String(96), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
