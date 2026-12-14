@@ -10,6 +10,9 @@ import { renderAccounts } from "./views/accounts.js";
 import { renderExecutors } from "./views/executors.js";
 import { renderPublish } from "./views/publish.js";
 import { renderSettings } from "./views/settings.js";
+import { renderCalendar } from "./views/calendar.js";
+import { renderIntelligence } from "./views/intelligence.js";
+import { initV3Enhancements } from "./v3_enhancements.js";
 
 const VIEW_REGISTRY = {
   overview: {
@@ -24,13 +27,23 @@ const VIEW_REGISTRY = {
   },
   factory: {
     title: "AI 内容与视频工厂",
-    subtitle: "冻结母稿与证据溯源 · 三角色对抗审稿 · 在线微调 · 4 主题杂志卡片与多分镜短视频",
+    subtitle: "冻结母稿与证据溯源 · SSE 流式生产 · 信息图渲染 · 分镜时间轴编辑 · 真机安全区仿真",
     render: renderFactory,
   },
   pipelines: {
     title: "全自动管道与增长引擎",
-    subtitle: "Breaking Sprint 极速抢跑 · A/B 封面赛马 · 自动互动与养号挖爆款 · 自进化 Prompt 回滚",
+    subtitle: "拖拽连线 DAG 画布 · Breaking Sprint · A/B 封面赛马 · 自动互动与养号 · 自进化 Prompt 回滚",
     render: renderPipelines,
+  },
+  calendar: {
+    title: "全局排期日历与团队协作",
+    subtitle: "14 天可视化排期拖拽重排 · 黄金发布时段推荐 · 同账号 30 分钟防碰撞 · 审计日志与甲方只读预览",
+    render: renderCalendar,
+  },
+  intelligence: {
+    title: "品牌知识库 · 竞品雷达 · 合规体检 · 变现 ROI",
+    subtitle: "私有 Brand Kit RAG 检索 · 3× 异常爆款逆向拆解 · 广告法违禁词实时高亮 · 变现短链与成本 ROI 看板",
+    render: renderIntelligence,
   },
   accounts: {
     title: "账号矩阵与三模路由",
@@ -181,6 +194,7 @@ function bootstrap() {
     }
   });
 
+  initV3Enhancements({ navigateTo, refreshGlobalHeader });
   refreshGlobalHeader();
   navigateTo("overview");
 }

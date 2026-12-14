@@ -10,7 +10,20 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
-from .api import accounts, auth, content, executors, mcp, media, pipelines, publish, settings
+from .api import (
+    accounts,
+    auth,
+    brand_intel,
+    commerce_calendar,
+    content,
+    executors,
+    mcp,
+    media,
+    pipelines,
+    publish,
+    settings,
+    studio_stream,
+)
 from .api import sources as sources_api
 from .config import BASE_DIR, get_settings
 from .core.events import event_bus
@@ -39,9 +52,9 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="OmniMedia Studio v2.0",
+    title="OmniMedia Studio v3.0",
     description="Global AI Self-Media Content Factory & AI MCN Growth OS",
-    version="2.0.0",
+    version="3.0.0",
     lifespan=lifespan,
 )
 
@@ -53,7 +66,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Register REST & MCP routers
+# Register REST, MCP & v3.0 routers
 app.include_router(auth.router)
 app.include_router(sources_api.router)
 app.include_router(content.router)
@@ -64,13 +77,17 @@ app.include_router(publish.router)
 app.include_router(settings.router)
 app.include_router(media.router)
 app.include_router(mcp.router)
+app.include_router(brand_intel.router)
+app.include_router(studio_stream.router)
+app.include_router(commerce_calendar.router)
+app.include_router(commerce_calendar.redirect_router)
 
 
 @app.get("/api/health")
 async def health():
     return {
         "status": "ok",
-        "version": "2.0.0",
+        "version": "3.0.0",
         "scheduler": background_runner.status(),
     }
 

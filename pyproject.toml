@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "omni-media-studio"
-version = "2.0.0"
-description = "OmniMedia Studio v2.0 - Global AI Self-Media Content Factory & AI MCN Growth OS"
+version = "3.0.0"
+description = "OmniMedia Studio v3.0 - Global AI Self-Media Content Factory & AI MCN Growth OS"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

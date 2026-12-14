@@ -12,7 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import get_settings
 from ..core.events import event_bus
 from ..models import ContentVariant, EventCluster, MasterContent, Signal, utcnow
+from .brand_rag import retrieve_brand_context
 from .card_renderer import render_magazine_card_set
+from .commerce_roi import record_cost_entry
+from .compliance_guard import scan_text_compliance
 from .editorial_board import run_editorial_board
 from .ingestion import build_evidence_pack
 from .llm_gateway import llm_gateway
@@ -229,6 +232,8 @@ async def produce_master_and_variants(
         raise ValueError("No EventCluster or Signal available to produce content from")
 
     evidence_pack = await build_evidence_pack(db, workspace_id, cluster.id)
+    brand_ctx = await retrieve_brand_context(db, workspace_id, cluster.canonical_title, top_k=3)
+    brand_watermark = brand_ctx.get("watermark_text") or ""
     is_sprint = breaking_sprint or (cluster.resonance_score >= 90.0)
 
     # Shared prefix for Prompt Prefix Caching across all concurrent platform jobs
@@ -238,6 +243,7 @@ async def produce_master_and_variants(
         f"Resonance Score: {cluster.resonance_score}\n"
         f"Evidence Pack Count: {len(evidence_pack)}\n"
         f"Primary Summary: {cluster.summary}\n"
+        + (f"\n{brand_ctx['prompt_injection']}\n" if brand_ctx.get("prompt_injection") else "")
     )
 
     master_resp = await llm_gateway.complete(
@@ -355,7 +361,7 @@ async def produce_master_and_variants(
                         body=draft["body"],
                         theme=theme,
                         badge="⚡ 极速快讯" if is_sprint else f"{plat.upper()} · 深度卡片",
-                        source_watermark=evidence_pack[0]["author"] if evidence_pack else "OmniMedia v2.0",
+                        source_watermark=brand_watermark or (evidence_pack[0]["author"] if evidence_pack else "OmniMedia v3.0"),
                         include_covers=True,
                         card_count=3,
                     )
@@ -448,7 +454,8 @@ async def produce_master_and_variants(
 
     result_by_id = {r["variant_id"]: r for r in dag_results}
     scores: list[float] = []
-    for v, *_ in variant_records:
+    total_cost_usd = 0.0
+    for v, plat, mod, *_ in variant_records:
         r = result_by_id[v.id]
         v.title = r["title"]
         v.body = r["body"]
@@ -463,6 +470,38 @@ async def produce_master_and_variants(
         v.updated_at = utcnow()
         scores.append(r["quality_score"])
 
+        # v3.0 Compliance Guard scan persisted on variant
+        comp_report = await scan_text_compliance(
+            db, workspace_id, f"{v.title}\n{v.body}", platform=plat, auto_fix=False
+        )
+        v.compliance_report_json = comp_report
+
+        # v3.0 CostLedger accounting (LLM tokens + media render cost)
+        in_toks = max(200, len(shared_prefix) // 2)
+        out_toks = max(120, (len(v.title) + len(v.body)) // 2)
+        llm_cost = await record_cost_entry(
+            db,
+            workspace_id,
+            master_id=master.id,
+            variant_id=v.id,
+            category="llm",
+            provider=master_resp.get("provider", "offline_fallback"),
+            model=master_resp.get("model", "gpt-4o-mini"),
+            input_tokens=in_toks,
+            output_tokens=out_toks,
+        )
+        media_cat = "video" if mod in {"short_video", "video_dub"} else "image"
+        media_cost = await record_cost_entry(
+            db,
+            workspace_id,
+            master_id=master.id,
+            variant_id=v.id,
+            category=media_cat,
+            provider="ffmpeg_h264" if media_cat == "video" else "playwright_2x",
+            model=v.theme,
+        )
+        total_cost_usd += float(llm_cost.cost_usd or 0.0) + float(media_cost.cost_usd or 0.0)
+
     master.quality_score = round(sum(scores) / max(1, len(scores)), 1)
     master.editorial_report_json = {
         "variants_count": len(variant_records),
@@ -471,6 +510,9 @@ async def produce_master_and_variants(
         "sum_node_elapsed_ms": round(sum(r["elapsed_ms"] for r in dag_results), 1),
         "prefix_cache_stats": dict(llm_gateway.stats),
         "breaking_sprint": is_sprint,
+        "brand_rag_chunks_used": len(brand_ctx.get("chunks") or []),
+        "brand_watermark": brand_watermark,
+        "total_cost_usd": round(total_cost_usd, 6),
     }
     await db.flush()
 

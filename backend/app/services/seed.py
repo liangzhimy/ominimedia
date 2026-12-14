@@ -11,6 +11,11 @@ from ..core.security import encrypt_json_secret, generate_api_key, hash_password
 from ..models import (
     Account,
     ApiKey,
+    AuditLog,
+    BrandKnowledgeDoc,
+    CompetitorAccount,
+    ConversionLink,
+    CostLedger,
     Pipeline,
     PromptVersion,
     Source,
@@ -19,15 +24,141 @@ from ..models import (
     Workspace,
     utcnow,
 )
+from .brand_rag import create_brand_doc
+from .collab_audit import log_audit_event
+from .commerce_roi import create_conversion_link, record_cost_entry, record_lead_on_link
+from .competitor_radar import create_competitor, deconstruct_competitor_post, scan_competitor
+from .compliance_guard import ensure_default_compliance_rules
 from .ingestion import ingest_signal
 
 
+async def ensure_v3_demo_data(db: AsyncSession, workspace_id: str) -> None:
+    """Idempotently populate v3.0 demo data (BrandKit, Competitors, Compliance Rules, Commerce Links, Costs, Audit)."""
+    existing_brand = (
+        await db.execute(select(BrandKnowledgeDoc.id).where(BrandKnowledgeDoc.workspace_id == workspace_id).limit(1))
+    ).scalar_one_or_none()
+    if existing_brand is not None:
+        return
+
+    await ensure_default_compliance_rules(db, workspace_id)
+
+    await create_brand_doc(
+        db,
+        workspace_id,
+        title="OmniMedia 旗舰编辑部 Brand Kit v3.0",
+        doc_type="brand_kit",
+        content=(
+            "品牌调性：专业、克制、信息密度极高的全球科技与 AI 商业主笔。"
+            "核心主张：多源事实核验、零幻觉引证、拒绝空洞水文与浮夸营销词。"
+            "视觉规范：暖白编辑部纸感基底 #F6F2EB，赤陶红重点强调 #C4532D，深炭黑文字 #1F1A17，强制保留图文安全区。"
+        ),
+        brand_palette={"primary": "#C4532D", "surface": "#FAF6F0", "ink": "#1F1A17", "accent": "#1B6B46"},
+        watermark_text="OmniMedia Studio · 旗舰编辑部",
+    )
+    await create_brand_doc(
+        db,
+        workspace_id,
+        title="OmniMedia Studio v3.0 核心产品与案例白皮书",
+        doc_type="product_sheet",
+        content=(
+            "OmniMedia Studio v3.0 集成私有品牌知识库 RAG、竞品异常爆款雷达、广告法违禁词字符级高亮体检、"
+            "3 套 Playwright 2x DPR 信息图引擎（对比柱状图/时间轴流程/毛玻璃 Hero 叠字）、"
+            "多分镜运镜时间轴与 SSE 实时流式生产、以及 UTM 变现短链与全链路成本 ROI 归因。"
+        ),
+        watermark_text="OmniMedia v3.0",
+    )
+
+    comp_xhs = await create_competitor(
+        db,
+        workspace_id,
+        platform="xiaohongshu",
+        handle="@silicon_ai_radar",
+        display_name="硅谷 AI 效率前沿（对标号）",
+        niche="ai_tech",
+        avg_engagement_rate=0.048,
+    )
+    comp_dy = await create_competitor(
+        db,
+        workspace_id,
+        platform="douyin",
+        handle="@mcn_growth_lab",
+        display_name="硬核 AI 增长实验室（对标号）",
+        niche="creator_growth",
+        avg_engagement_rate=0.052,
+    )
+    scan_res = await scan_competitor(db, workspace_id, comp_xhs)
+    posts = scan_res.get("posts", [])
+    if posts:
+        top_post = max(posts, key=lambda p: p.outlier_multiplier)
+        await deconstruct_competitor_post(db, workspace_id, top_post)
+
+    # Seed conversion short link with sample clicks & lead + cost ledger entries
+    existing_link = (
+        await db.execute(select(ConversionLink.id).where(ConversionLink.workspace_id == workspace_id).limit(1))
+    ).scalar_one_or_none()
+    if existing_link is None:
+        acc = (await db.execute(select(Account).where(Account.workspace_id == workspace_id).limit(1))).scalar_one_or_none()
+        link = await create_conversion_link(
+            db,
+            workspace_id,
+            target_url="https://omnimedia.studio/v3-demo-playbook",
+            account_id=acc.id if acc else None,
+            utm_campaign="v3_flagship_launch",
+            short_code=f"omni-{workspace_id[-4:]}",
+        )
+        link.clicks = 428
+        await record_lead_on_link(
+            db,
+            workspace_id,
+            link.id,
+            name="华东某 MCN 负责人",
+            contact="mcn-lead@example.com",
+            source_note="小红书信息图卡片 UTM 转化",
+            revenue_usd=299.0,
+        )
+        await record_lead_on_link(
+            db,
+            workspace_id,
+            link.id,
+            name="跨境独立站增长团队",
+            contact="growth@crossborder.example",
+            source_note="抖音短视频置顶短链咨询",
+            revenue_usd=499.0,
+        )
+
+    existing_cost = (
+        await db.execute(select(CostLedger.id).where(CostLedger.workspace_id == workspace_id).limit(1))
+    ).scalar_one_or_none()
+    if existing_cost is None:
+        await record_cost_entry(
+            db, workspace_id, category="llm", provider="openai_compat", model="gpt-4o", input_tokens=18500, output_tokens=6200
+        )
+        await record_cost_entry(
+            db, workspace_id, category="image", provider="playwright_2x", model="infographic-v3", cost_usd=0.045
+        )
+        await record_cost_entry(
+            db, workspace_id, category="video", provider="ffmpeg_h264", model="kenburns-1080p", cost_usd=0.12
+        )
+
+    await log_audit_event(
+        db,
+        workspace_id,
+        actor_name="OmniMedia Architect",
+        action="workspace.v3_initialized",
+        resource_type="workspace",
+        resource_id=workspace_id,
+        diff_json={"version": "3.0.0", "features": ["brand_rag", "competitor_radar", "compliance_guard", "commerce_roi"]},
+    )
+
+
 async def ensure_bootstrap_data(db: AsyncSession) -> dict[str, str]:
-    """Initialize default workspace, admin account, API key, and rich v2.0 showcase data if DB is empty."""
+    """Initialize default workspace, admin account, API key, and rich v3.0 showcase data if DB is empty."""
     settings = get_settings()
     ws_res = await db.execute(select(Workspace).where(Workspace.slug == "flagship"))
     ws = ws_res.scalar_one_or_none()
     if ws is not None:
+        await ensure_v3_demo_data(db, ws.id)
+        await db.commit()
         return {"workspace_id": ws.id, "bootstrapped": "existing"}
 
     ws = Workspace(name="OmniMedia 旗舰编辑部", slug="flagship", plan="private_flagship")
@@ -247,5 +378,6 @@ async def ensure_bootstrap_data(db: AsyncSession) -> dict[str, str]:
         source_id=created_sources[9].id,
     )
 
+    await ensure_v3_demo_data(db, ws.id)
     await db.commit()
     return {"workspace_id": ws.id, "bootstrapped": "created", "api_key": raw_key}
