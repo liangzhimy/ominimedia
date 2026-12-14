@@ -17,17 +17,21 @@ from .api import (
     commerce_calendar,
     content,
     executors,
+    export_autopilot,
     mcp,
     media,
     pipelines,
     publish,
+    quality_v4,
     settings,
     studio_stream,
+    studio_v4,
 )
 from .api import sources as sources_api
 from .config import BASE_DIR, get_settings
 from .core.events import event_bus
 from .core.security import decode_access_token
+from .core.telemetry import TelemetryMiddleware
 from .database import get_session_factory, init_db
 from .drivers.chrome_cdp_driver import cdp_warm_pool
 from .models import Workspace
@@ -52,12 +56,13 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="OmniMedia Studio v3.0",
-    description="Global AI Self-Media Content Factory & AI MCN Growth OS",
-    version="3.0.0",
+    title="OmniMedia Studio v4.0 — Prism Atelier",
+    description="Flagship Global AI Self-Media Content Factory & AI MCN Growth OS",
+    version="4.0.0",
     lifespan=lifespan,
 )
 
+app.add_middleware(TelemetryMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -66,7 +71,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Register REST, MCP & v3.0 routers
+# Register REST, MCP, v3.0 & v4.0 routers
 app.include_router(auth.router)
 app.include_router(sources_api.router)
 app.include_router(content.router)
@@ -81,13 +86,17 @@ app.include_router(brand_intel.router)
 app.include_router(studio_stream.router)
 app.include_router(commerce_calendar.router)
 app.include_router(commerce_calendar.redirect_router)
+app.include_router(studio_v4.router)
+app.include_router(export_autopilot.router)
+app.include_router(quality_v4.router)
 
 
 @app.get("/api/health")
 async def health():
     return {
         "status": "ok",
-        "version": "3.0.0",
+        "version": "4.0.0",
+        "edition": "Prism Atelier",
         "scheduler": background_runner.status(),
     }
 
@@ -123,11 +132,13 @@ async def console_events_ws(websocket: WebSocket, token: str = Query(default="")
         event_bus.unregister_console(workspace_id, websocket)
 
 
-# Mount modular frontend console
+# Mount modular frontend console & bespoke Prism Atelier assets
 FRONTEND_DIR = BASE_DIR / "frontend"
 if FRONTEND_DIR.is_dir():
     app.mount("/css", StaticFiles(directory=str(FRONTEND_DIR / "css")), name="css")
     app.mount("/js", StaticFiles(directory=str(FRONTEND_DIR / "js")), name="js")
+    if (FRONTEND_DIR / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIR / "assets")), name="assets")
 
 
 @app.get("/", include_in_schema=False)
@@ -135,4 +146,4 @@ async def serve_console():
     index_file = FRONTEND_DIR / "index.html"
     if index_file.is_file():
         return FileResponse(index_file)
-    return {"message": "OmniMedia Studio v2.0 API running. Frontend not built yet."}
+    return {"message": "OmniMedia Studio v4.0 Prism Atelier API running."}

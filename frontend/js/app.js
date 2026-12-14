@@ -12,13 +12,20 @@ import { renderPublish } from "./views/publish.js";
 import { renderSettings } from "./views/settings.js";
 import { renderCalendar } from "./views/calendar.js";
 import { renderIntelligence } from "./views/intelligence.js";
+import { renderStudioHub } from "./views/studio_hub.js";
 import { initV3Enhancements } from "./v3_enhancements.js";
+import { initV4PrismShell } from "./v4_prism_shell.js";
 
 const VIEW_REGISTRY = {
   overview: {
     title: "总览驾驶舱",
-    subtitle: "全自动无人值守内容工厂 · 热点极速抢跑 · 三模节点与风控状态一览",
+    subtitle: "Prism Atelier 创意主控台 · 全自动无人值守内容工厂 · 实时质量与节点态势",
     render: renderOverview,
+  },
+  studio_hub: {
+    title: "创意工坊与爆款实验室",
+    subtitle: "10+ 跨平台爆款模板市场 · 一键全链路战役 · 6 轴爆款评分雷达 · 6 维工程质量自愈",
+    render: renderStudioHub,
   },
   sources: {
     title: "全球信源与事件聚类池",
@@ -195,6 +202,7 @@ function bootstrap() {
   });
 
   initV3Enhancements({ navigateTo, refreshGlobalHeader });
+  initV4PrismShell({ navigateTo, refreshGlobalHeader });
   refreshGlobalHeader();
   navigateTo("overview");
 }

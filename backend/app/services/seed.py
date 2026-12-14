@@ -31,10 +31,12 @@ from .commerce_roi import create_conversion_link, record_cost_entry, record_lead
 from .competitor_radar import create_competitor, deconstruct_competitor_post, scan_competitor
 from .compliance_guard import ensure_default_compliance_rules
 from .ingestion import ingest_signal
+from .template_campaign import ensure_builtin_templates
 
 
 async def ensure_v3_demo_data(db: AsyncSession, workspace_id: str) -> None:
-    """Idempotently populate v3.0 demo data (BrandKit, Competitors, Compliance Rules, Commerce Links, Costs, Audit)."""
+    """Idempotently populate v3.0 & v4.0 demo data (BrandKit, Competitors, Compliance Rules, Templates, Commerce Links, Costs, Audit)."""
+    await ensure_builtin_templates(db, workspace_id)
     existing_brand = (
         await db.execute(select(BrandKnowledgeDoc.id).where(BrandKnowledgeDoc.workspace_id == workspace_id).limit(1))
     ).scalar_one_or_none()
