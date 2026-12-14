@@ -14,6 +14,7 @@ from ..models import (
     AuditLog,
     BrandKnowledgeDoc,
     CompetitorAccount,
+    CompetitorPost,
     ConversionLink,
     CostLedger,
     Pipeline,
@@ -89,8 +90,10 @@ async def ensure_v3_demo_data(db: AsyncSession, workspace_id: str) -> None:
     scan_res = await scan_competitor(db, workspace_id, comp_xhs)
     posts = scan_res.get("posts", [])
     if posts:
-        top_post = max(posts, key=lambda p: p.outlier_multiplier)
-        await deconstruct_competitor_post(db, workspace_id, top_post)
+        top_post_dict = max(posts, key=lambda p: float(p.get("outlier_multiplier", 0.0)))
+        top_post = await db.get(CompetitorPost, top_post_dict["id"])
+        if top_post is not None:
+            await deconstruct_competitor_post(db, workspace_id, top_post)
 
     # Seed conversion short link with sample clicks & lead + cost ledger entries
     existing_link = (

@@ -235,7 +235,7 @@ async function renderBrandTab(panel, ctx) {
         method: "POST",
         body: { query, top_k },
       });
-      const hits = Array.isArray(res) ? res : res?.results || res?.hits || res?.matches || [];
+      const hits = Array.isArray(res) ? res : res?.chunks || res?.results || res?.hits || res?.matches || [];
       if (!hits.length) {
         resBox.innerHTML = `<div class="empty-box" style="padding:16px;">未召回相关品牌知识切片，请先添加品牌文档。</div>`;
         return;
@@ -243,7 +243,7 @@ async function renderBrandTab(panel, ctx) {
       resBox.innerHTML = hits
         .map((h, i) => {
           const score = Number(h.score ?? h.similarity ?? 0).toFixed(3);
-          const snippet = h.chunk || h.snippet || h.content || "";
+          const snippet = h.text || h.chunk || h.snippet || h.content || "";
           return `
             <div style="border:1px solid var(--border);border-radius:9px;padding:10px 12px;margin-bottom:8px;background:var(--bg-subtle);">
               <div class="btn-row" style="justify-content:space-between;">
@@ -336,9 +336,14 @@ function renderDeconstructBody(data = {}, postTitle = "") {
 }
 
 async function renderCompetitorsTab(panel, ctx) {
-  const data = await api("/api/v3/competitors").catch(() => ({ accounts: [], posts: [] }));
-  const accounts = Array.isArray(data?.accounts) ? data.accounts : [];
-  const posts = Array.isArray(data?.posts) ? data.posts : [];
+  const data = await api("/api/v3/competitors").catch(() => []);
+  const accounts = Array.isArray(data) ? data : Array.isArray(data?.accounts) ? data.accounts : [];
+  const posts = Array.isArray(data)
+    ? data.flatMap((a) => (Array.isArray(a.posts) ? a.posts : []))
+    : Array.isArray(data?.posts)
+      ? data.posts
+      : [];
+  posts.sort((a, b) => Number(b.outlier_multiplier || 0) - Number(a.outlier_multiplier || 0));
 
   panel.innerHTML = `
     <div class="card">
@@ -686,13 +691,19 @@ async function renderComplianceTab(panel, ctx) {
         conflicts.length
           ? `<div style="margin-bottom:14px;">
               ${conflicts
-                .map(
-                  (c) => `
+                .map((c) => {
+                  const title = c.field_label || c.type || c.reason || "关联风险";
+                  const handles = Array.isArray(c.handles) ? c.handles.join("、") : "";
+                  const detail =
+                    c.message ||
+                    c.detail ||
+                    `${c.value ? `共享值「${c.value}」` : ""}${handles ? ` · 涉及账号：${handles}` : ""}${c.recommendation ? ` — ${c.recommendation}` : ""}`;
+                  return `
                 <div style="padding:10px 12px;border-radius:9px;border:1px solid var(--red);background:var(--red-soft);color:var(--red);margin-bottom:8px;font-size:12.5px;">
-                  <strong>⚠ ${escapeHtml(c.type || c.reason || "关联风险")}：</strong>
-                  ${escapeHtml(c.message || c.detail || JSON.stringify(c))}
-                </div>`
-                )
+                  <strong>⚠ ${escapeHtml(title)}：</strong>
+                  ${escapeHtml(detail)}
+                </div>`;
+                })
                 .join("")}
             </div>`
           : `<div style="margin-bottom:12px;"><span class="pill pill-green">✅ 未检测到跨账号代理 IP / 指纹冲突</span></div>`

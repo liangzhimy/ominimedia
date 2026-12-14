@@ -40,7 +40,7 @@ export function renderAreaTrendChart(
   const W = 560;
   const H = Math.max(130, Number(height) || 200);
   const padL = 44;
-  const padR = 20;
+  const padR = 34;
   const padT = title ? 32 : 18;
   const padB = 30;
   const plotW = W - padL - padR;
@@ -106,7 +106,11 @@ export function renderAreaTrendChart(
   const xLabels = coords
     .map((pt, idx) => {
       if (idx !== 0 && idx !== coords.length - 1 && idx % stride !== 0) return "";
-      const shortLbl = pt.label.length > 10 ? pt.label.slice(-5) : pt.label;
+      const shortLbl = /^\d{4}-\d{2}-\d{2}$/.test(pt.label)
+        ? pt.label.slice(5)
+        : pt.label.length > 10
+          ? pt.label.slice(-5)
+          : pt.label;
       return `<text x="${pt.x.toFixed(1)}" y="${H - 8}" text-anchor="middle"
                     fill="var(--ink-muted)" font-size="10.5" font-family="var(--font-mono)">${escapeHtml(shortLbl)}</text>`;
     })

@@ -56,11 +56,11 @@ def _clean_text(text: str, max_len: int) -> str:
 
 
 def _extract_comparison_items(body: str, title: str) -> list[dict[str, Any]]:
-    """Auto-extract comparison metrics from variant body text, or synthesize structured benchmarks."""
+    """Auto-extract clean comparison metrics from variant body text, or synthesize structured benchmarks."""
     extracted: list[dict[str, Any]] = []
-    # Match patterns like "传统人工: 18h", "并发效率 92%", "耗时 4.5倍", "成本下降 68%"
+    # Match clean CJK or whole-word English metric phrases with explicit unit or colon separator
     pattern = re.compile(
-        r"([^\n，。；、:：]{2,14})[:：\s]{0,3}(\d+(?:\.\d+)?)\s*(%|倍|x|X|h|小时|分钟|min|ms|分|次|万|k|K|USD|\$)?"
+        r"(?:^|[\s，。；、])((?:[\u4e00-\u9fff]{2,10}|[A-Za-z][A-Za-z0-9_-]{1,14}(?:\s+[A-Za-z][A-Za-z0-9_-]{1,12})?))\s*(?:[:：]|by\s+)?(\d+(?:\.\d+)?)\s*(%|倍|x|X|h|小时|分钟|min|ms|分|次|万|k|K|USD|\$)"
     )
     seen_labels: set[str] = set()
     for line in (body or "").splitlines():
@@ -68,13 +68,13 @@ def _extract_comparison_items(body: str, title: str) -> list[dict[str, Any]]:
         if not clean_line or clean_line.startswith("#") or "http" in clean_line:
             continue
         for match in pattern.finditer(clean_line):
-            lbl = match.group(1).strip(" -·•()（）[]【】")
+            lbl = re.sub(r"\b(?:by|of|to|a|an|the|and|with|in|on)\b$", "", match.group(1), flags=re.I).strip(" -·•()（）[]【】,:：")
             val = float(match.group(2))
             unit = (match.group(3) or "").strip()
-            if not lbl or len(lbl) < 2 or lbl in seen_labels or val <= 0:
+            if not lbl or len(lbl) < 2 or lbl.lower() in seen_labels or val <= 0:
                 continue
-            seen_labels.add(lbl)
-            extracted.append({"label": _clean_text(lbl, 14), "value": val, "unit": unit})
+            seen_labels.add(lbl.lower())
+            extracted.append({"label": _clean_text(lbl, 16), "value": val, "unit": unit})
             if len(extracted) >= 5:
                 break
         if len(extracted) >= 5:

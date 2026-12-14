@@ -302,6 +302,10 @@ async def test_cost_ledger_variant_update_and_roi_summary(v3_client, api_key, se
     variant_id = seeded_entities["variant_a_id"]
     master_id = seeded_entities["master_id"]
 
+    before_roi_resp = await v3_client.get("/api/v3/commerce/roi-summary", headers=headers)
+    assert before_roi_resp.status_code == 200
+    baseline_cost = float(before_roi_resp.json()["total_cost_usd"])
+
     # Record LLM cost with auto-estimation: 10000*0.0000015 + 2000*0.000006 = 0.015 + 0.012 = 0.027
     llm_resp = await v3_client.post(
         "/api/v3/commerce/costs",
@@ -371,7 +375,7 @@ async def test_cost_ledger_variant_update_and_roi_summary(v3_client, api_key, se
     assert roi_resp.status_code == 200, roi_resp.text
     roi = roi_resp.json()
 
-    assert roi["total_cost_usd"] == pytest.approx(0.10, abs=1e-5)
+    assert roi["total_cost_usd"] - baseline_cost == pytest.approx(0.10, abs=1e-5)
     assert roi["total_revenue_usd"] >= 500.5
     assert roi["total_views"] >= 12500
     assert roi["total_clicks"] >= 3

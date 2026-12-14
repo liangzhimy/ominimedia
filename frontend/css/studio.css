@@ -337,6 +337,12 @@ tr:hover td { background: #FCF9F5; }
   background: #292E3A;
   color: var(--ink-secondary);
 }
+:root[data-theme="darkroom"] .toast {
+  background: #252A36;
+  color: #F3EFE8;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--accent);
+}
 
 :root[data-theme="ink"] {
   --bg-page: #FFFFFF;
