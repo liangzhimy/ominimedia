@@ -1446,10 +1446,10 @@ async function renderQualityTab(panel, ctx) {
         method: "POST",
         body: {
           actions: [
-            "cleanup_orphaned_jobs",
-            "ensure_scheduler",
-            "verify_storage_dirs",
-            "reset_stale_locks",
+            "unlock_stuck_jobs",
+            "clean_temp_cache",
+            "ensure_compliance_rules",
+            "ensure_builtin_templates",
           ],
         },
       });

@@ -301,7 +301,7 @@ async function enhanceOverviewV4(container) {
           </div>
         </div>
 
-        <div id="v4HeroQualityRingMount" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 18px;border-radius:16px;background:rgba(255,255,255,0.72);backdrop-filter:blur(10px);border:1px solid var(--border);cursor:pointer;" title="点击前往 6 维工程质量体检中心">
+        <div id="v4HeroQualityRingMount" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 18px;border-radius:16px;background:color-mix(in srgb, var(--bg-card) 88%, transparent);backdrop-filter:blur(12px);border:1px solid var(--border);box-shadow:var(--shadow-sm);cursor:pointer;" title="点击前往 6 维工程质量体检中心">
           ${renderScoreRing(92, { size: 102, label: "工程健康评分", grade: "A+" })}
         </div>
       </div>

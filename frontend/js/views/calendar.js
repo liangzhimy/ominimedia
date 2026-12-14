@@ -137,11 +137,23 @@ export async function renderCalendar(container, ctx = {}) {
             return `<span class="pill pill-warm">✨ ${escapeHtml(slot)}</span>`;
           }
           const plat = slot.platform || slot.name || "全平台";
-          const hrs = Array.isArray(slot.hours)
-            ? slot.hours.join(" / ")
+          const fmtWin = (w) => {
+            if (typeof w === "string") return w;
+            if (!w || typeof w !== "object") return "";
+            const tStr = w.time_local || w.time_utc || w.time || "";
+            const lbl = w.label ? `(${w.label})` : "";
+            return tStr ? `${tStr}${lbl}` : w.label || "";
+          };
+          const rawList = Array.isArray(slot.hours)
+            ? slot.hours
             : Array.isArray(slot.slots)
-              ? slot.slots.join(" / ")
-              : slot.window || slot.time || "20:00";
+              ? slot.slots
+              : Array.isArray(slot.windows)
+                ? slot.windows
+                : null;
+          const hrs = rawList
+            ? rawList.map(fmtWin).filter(Boolean).join(" / ")
+            : slot.window || slot.time || "20:00";
           return `<span class="pill pill-warm">✨ ${escapeHtml(plat)} · ${escapeHtml(hrs)}</span>`;
         })
         .join("")

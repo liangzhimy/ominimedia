@@ -69,6 +69,7 @@ PILLAR_WEIGHTS: dict[str, float] = {
 }
 
 _TEMPLATE_SERVICE_CANDIDATES: tuple[str, ...] = (
+    ".template_campaign",
     ".template_studio",
     ".creative_templates",
     ".campaign_lab",

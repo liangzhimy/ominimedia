@@ -1463,10 +1463,9 @@ tr:hover td {
   border-radius: var(--radius);
   padding: 20px 22px;
   box-shadow: var(--specular-edge), var(--shadow-md);
-  display: grid;
-  grid-template-columns: minmax(220px, 0.95fr) minmax(0, 1.15fr);
-  gap: 20px;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .radar-chart-stage {
