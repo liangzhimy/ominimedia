@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>OmniMedia Studio Companion</title>
+  <style>
+    body { width: 320px; font-family: system-ui, sans-serif; background: #FAF6F0; color: #1F1A17; padding: 16px; margin: 0; }
+    h2 { font-size: 15px; margin: 0 0 8px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #F6E5DC; color: #C85A32; margin-bottom: 12px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-top: 8px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 7px 9px; margin-top: 4px; border: 1px solid #D9CFC2; border-radius: 6px; font-size: 12px; }
+    button { width: 100%; margin-top: 12px; padding: 9px; background: #C85A32; color: #fff; border: 0; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    #msg { margin-top: 8px; font-size: 12px; color: #15803D; }
+  </style>
+</head>
+<body>
+  <h2>OmniMedia Studio v2.0 伴侣</h2>
+  <div class="badge" id="status">状态：检查中...</div>
+  <label>控制面地址</label>
+  <input id="serverUrl" value="http://127.0.0.1:8000" />
+  <label>节点配对令牌 (pairing_token)</label>
+  <input id="pairingToken" type="password" placeholder="omni_pair_..." />
+  <label>网络区域</label>
+  <select id="region">
+    <option value="china">国内网络 (china)</option>
+    <option value="global">海外网络 (global)</option>
+  </select>
+  <button id="saveBtn">AES-GCM 加密保存并连接</button>
+  <div id="msg"></div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

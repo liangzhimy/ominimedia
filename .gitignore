@@ -1,0 +1,20 @@
+# Runtime databases, secrets & generated media
+data/*.db
+data/*.db-*
+data/media/
+data/visual_audit/
+data/.secret_key
+data/.bootstrap_api_key
+data/.live_node.json
+.env
+
+# Python / Pytest / OS
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.DS_Store

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OmniMedia Studio v2.0 — 全球化 AI 自媒体内容工厂与 AI MCN 增长操作系统</title>
+  <link rel="stylesheet" href="/css/studio.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-block">
+        <div class="brand-mark">OM</div>
+        <div>
+          <div class="brand-title">OmniMedia Studio</div>
+          <div class="brand-sub">v2.0 · AI MCN 增长操作系统</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="mainNav">
+        <button class="nav-item active" data-view="overview"><span class="nav-dot"></span>总览驾驶舱</button>
+        <button class="nav-item" data-view="sources"><span class="nav-dot"></span>全球信源与聚类池</button>
+        <button class="nav-item" data-view="factory"><span class="nav-dot"></span>AI 内容与视频工厂</button>
+        <button class="nav-item" data-view="pipelines"><span class="nav-dot"></span>全自动管道与增长</button>
+        <button class="nav-item" data-view="accounts"><span class="nav-dot"></span>账号矩阵与三模路由</button>
+        <button class="nav-item" data-view="executors"><span class="nav-dot"></span>执行集群与风控接管</button>
+        <button class="nav-item" data-view="publish"><span class="nav-dot"></span>发布状态机与复盘</button>
+        <button class="nav-item" data-view="settings"><span class="nav-dot"></span>系统设置中心</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="ws-chip" id="wsChip">
+          <div class="ws-name" id="wsName">加载工作区...</div>
+          <div class="ws-meta"><span class="live-dot" id="wsLiveDot"></span><span id="wsMetaText">实时总线连接中</span></div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnAuthModal" style="width:100%;margin-top:8px;">账号登录 / 切换</button>
+      </div>
+    </aside>
+
+    <main class="main-stage">
+      <header class="topbar">
+        <div>
+          <h1 class="page-heading" id="viewTitle">总览驾驶舱</h1>
+          <p class="page-subtitle" id="viewSubtitle">全自动无人值守内容工厂 · 国内外双向矩阵 · 三模四引擎协同</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="pill pill-warm" id="schedulerPill">调度器：运行中</span>
+          <button class="btn btn-secondary btn-sm" id="btnRefreshView">刷新当前视图</button>
+        </div>
+      </header>
+
+      <div id="globalRiskBanner" class="risk-banner hidden"></div>
+
+      <section id="viewContainer" class="view-container">
+        <div class="loading-box">正在加载工作台...</div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Generic Modal Container (QR Login Wizard / Auth / Trace Detail) -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">弹窗</h3>
+        <button class="btn btn-ghost btn-sm" id="modalCloseBtn">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

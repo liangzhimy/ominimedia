@@ -1,0 +1,214 @@
+"""Pydantic v2 request/response schemas and UnifiedContentPackage."""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+from pydantic import BaseModel, Field
+
+
+# --- Unified Content Package (Cross-network Driver Contract) ---
+
+class SignedMediaItem(BaseModel):
+    storage_key: str
+    local_path: str = ""
+    signed_url: str
+    sha256: str
+    kind: str = "image"  # image | video | audio | cover
+    width: int = 0
+    height: int = 0
+    duration: float = 0.0
+    filename: str = ""
+
+
+class UnifiedContentPackage(BaseModel):
+    job_id: str
+    variant_id: str
+    workspace_id: str
+    platform: str
+    modality: str
+    target_language: str = "zh"
+    title: str
+    body: str
+    html_body: str = ""
+    hashtags: list[str] = Field(default_factory=list)
+    publish_mode: str = "auto"  # auto | draft
+    scheduled_at: datetime | None = None
+    media_files: list[str] = Field(default_factory=list)
+    media_urls: list[SignedMediaItem] = Field(default_factory=list)
+    extra: dict[str, Any] = Field(default_factory=dict)
+
+
+# --- Auth ---
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class ApiKeyCreateRequest(BaseModel):
+    name: str
+    scopes: list[str] = Field(default_factory=lambda: ["read", "write", "mcp", "publish"])
+    expires_days: int | None = None
+
+
+# --- Sources & Ingestion ---
+
+class SourceCreateRequest(BaseModel):
+    name: str
+    region: str = "global"  # global | china
+    source_type: str = "rss"
+    url: str
+    language: str = "en"
+    niche: str = "ai_tech"
+    poll_interval_minutes: int = 30
+    weight: float = 1.0
+    enabled: bool = True
+    config_json: dict[str, Any] = Field(default_factory=dict)
+
+
+class SourceUpdateRequest(BaseModel):
+    name: str | None = None
+    weight: float | None = None
+    poll_interval_minutes: int | None = None
+    enabled: bool | None = None
+
+
+class UniversalFeedRequest(BaseModel):
+    url: str
+    title: str = ""
+    content: str = ""
+    language: str = "en"
+    region: str = "global"
+    niche: str = "ai_tech"
+    media_type: str = "article"  # article | video | thread | paper
+    heat_score: float = 82.0
+
+
+# --- Content Factory ---
+
+class ProduceContentRequest(BaseModel):
+    cluster_id: str | None = None
+    signal_id: str | None = None
+    platforms: list[str] = Field(default_factory=lambda: ["xiaohongshu", "douyin", "wechat_mp", "x_twitter"])
+    target_language: str = "zh"
+    modalities: list[str] = Field(default_factory=lambda: ["image_cards", "short_video", "long_article", "thread"])
+    theme: str = "editorial_warm"
+    ab_testing: bool = False
+    ab_variants_count: int = 2
+    breaking_sprint: bool = False
+    quality_threshold: int = 85
+    video_dub_source_url: str = ""
+
+
+class VariantUpdateRequest(BaseModel):
+    title: str | None = None
+    body: str | None = None
+    html_body: str | None = None
+    hashtags: list[str] | None = None
+    theme: str | None = None
+
+
+class PartialRewriteRequest(BaseModel):
+    field: str = "title"  # title | body | hook
+    instruction: str = "更有冲击力、降低 AI 味、增加具体数据"
+
+
+class RerenderThemeRequest(BaseModel):
+    theme: str = "editorial_warm"
+
+
+# --- Accounts ---
+
+class AccountCreateRequest(BaseModel):
+    platform: str
+    region: str = "china"
+    handle: str
+    display_name: str
+    driver_chain: list[str] = Field(default_factory=lambda: ["chrome_ext", "chrome_cdp", "mobile_emu"])
+    publish_mode: str = "auto"
+    daily_limit: int = 10
+    proxy_url: str = ""
+    cdp_endpoint: str = ""
+    adb_device_id: str = ""
+    chrome_profile: str = ""
+    persona_prompt: str = "专业、克制、信息密度极高的科技与商业主笔。"
+    credentials: dict[str, Any] = Field(default_factory=dict)
+    auto_engage_enabled: bool = True
+    warmup_enabled: bool = False
+
+
+class AccountUpdateRequest(BaseModel):
+    display_name: str | None = None
+    driver_chain: list[str] | None = None
+    publish_mode: str | None = None
+    daily_limit: int | None = None
+    proxy_url: str | None = None
+    cdp_endpoint: str | None = None
+    adb_device_id: str | None = None
+    chrome_profile: str | None = None
+    persona_prompt: str | None = None
+    credentials: dict[str, Any] | None = None
+    auto_engage_enabled: bool | None = None
+    warmup_enabled: bool | None = None
+    risk_locked: bool | None = None
+
+
+# --- Pipelines ---
+
+class PipelineCreateRequest(BaseModel):
+    name: str
+    description: str = ""
+    source_ids: list[str] = Field(default_factory=list)
+    target_account_ids: list[str] = Field(default_factory=list)
+    target_languages: list[str] = Field(default_factory=lambda: ["zh"])
+    modalities: list[str] = Field(default_factory=lambda: ["image_cards", "short_video"])
+    schedule_cron: str = "0 */2 * * *"
+    breaking_sprint_enabled: bool = True
+    ab_testing_enabled: bool = True
+    ab_variants_count: int = 2
+    quality_threshold: int = 85
+    theme: str = "editorial_warm"
+    enabled: bool = True
+
+
+# --- Executors & Takeover ---
+
+class ExecutorNodeCreateRequest(BaseModel):
+    name: str
+    region: str = "china"
+    node_type: str = "executor_agent"  # executor_agent | chrome_ext
+    capabilities: list[str] = Field(default_factory=lambda: ["chrome_cdp", "mobile_emu"])
+
+
+class TakeoverActionRequest(BaseModel):
+    action: str  # click | drag | type | key | refresh
+    x: float = 0
+    y: float = 0
+    end_x: float = 0
+    end_y: float = 0
+    text: str = ""
+    duration_ms: int = 350
+
+
+# --- Publish ---
+
+class PublishDispatchRequest(BaseModel):
+    variant_id: str
+    account_id: str
+    scheduled_at: datetime | None = None
+    simulate_risk: str = ""  # Optional for testing risk pause: slider | sms | qr_scan
+    execute_now: bool = True
+
+
+# --- Settings ---
+
+class SettingUpsertItem(BaseModel):
+    key: str
+    value: str
+    category: str = "general"
+    is_secret: bool = False
+    description: str = ""
+
+
+class SettingsBatchRequest(BaseModel):
+    items: list[SettingUpsertItem]
