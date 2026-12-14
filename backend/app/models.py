@@ -490,3 +490,59 @@ class AuditLog(Base):
     share_token: Mapped[str | None] = mapped_column(String(96), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+
+# --- OmniMedia Studio v4.0 Flagship "Prism Atelier" Models ---
+
+
+class CreativeTemplate(Base):
+    __tablename__ = "creative_templates"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("tpl"))
+    workspace_id: Mapped[str] = mapped_column(String(48), ForeignKey("workspaces.id"), index=True)
+    name: Mapped[str] = mapped_column(String(180), nullable=False)
+    category: Mapped[str] = mapped_column(String(64), default="xiaohongshu_growth", index=True)
+    platform: Mapped[str] = mapped_column(String(48), default="xiaohongshu", index=True)
+    modality: Mapped[str] = mapped_column(String(32), default="image_cards")
+    theme: Mapped[str] = mapped_column(String(48), default="coral_sunset")
+    hook_formula: Mapped[str] = mapped_column(String(280), default="")
+    structure_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    prompt_template: Mapped[str] = mapped_column(Text, default="")
+    sample_metrics_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    is_builtin: Mapped[bool] = mapped_column(Boolean, default=False)
+    usage_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CampaignRun(Base):
+    __tablename__ = "campaign_runs"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("cmp"))
+    workspace_id: Mapped[str] = mapped_column(String(48), ForeignKey("workspaces.id"), index=True)
+    name: Mapped[str] = mapped_column(String(220), nullable=False)
+    template_id: Mapped[str | None] = mapped_column(String(48), ForeignKey("creative_templates.id"), nullable=True, index=True)
+    cluster_id: Mapped[str | None] = mapped_column(String(48), ForeignKey("event_clusters.id"), nullable=True, index=True)
+    master_id: Mapped[str | None] = mapped_column(String(48), ForeignKey("master_contents.id"), nullable=True, index=True)
+    status: Mapped[str] = mapped_column(String(32), default="completed")  # running | completed | failed
+    platforms_json: Mapped[list] = mapped_column(JSON, default=list)
+    steps_trace_json: Mapped[list] = mapped_column(JSON, default=list)
+    viral_score_avg: Mapped[float] = mapped_column(Float, default=0.0)
+    auto_scheduled_count: Mapped[int] = mapped_column(Integer, default=0)
+    export_bundle_key: Mapped[str] = mapped_column(String(256), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ViralAnalysisRecord(Base):
+    __tablename__ = "viral_analysis_records"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("vlab"))
+    workspace_id: Mapped[str] = mapped_column(String(48), ForeignKey("workspaces.id"), index=True)
+    variant_id: Mapped[str | None] = mapped_column(String(48), ForeignKey("content_variants.id"), nullable=True, index=True)
+    platform: Mapped[str] = mapped_column(String(48), default="xiaohongshu", index=True)
+    title: Mapped[str] = mapped_column(String(320), nullable=False)
+    body_preview: Mapped[str] = mapped_column(Text, default="")
+    overall_score: Mapped[float] = mapped_column(Float, default=0.0)
+    dimensions_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    suggestions_json: Mapped[list] = mapped_column(JSON, default=list)
+    generated_hooks_json: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+

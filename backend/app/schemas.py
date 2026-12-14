@@ -358,3 +358,85 @@ class RevisionDiffRequest(BaseModel):
     after_text: str
     label: str = "content"
 
+
+# --- v4.0 Flagship "Prism Atelier" (Templates, Campaigns, Viral Lab, Auto-Pilot, Quality) ---
+
+
+class CreativeTemplateCreateRequest(BaseModel):
+    name: str
+    category: str = "xiaohongshu_growth"
+    platform: str = "xiaohongshu"
+    modality: str = "image_cards"
+    theme: str = "coral_sunset"
+    hook_formula: str = ""
+    structure: dict[str, Any] = Field(default_factory=dict)
+    prompt_template: str = ""
+    sample_metrics: dict[str, Any] = Field(default_factory=dict)
+
+
+class CampaignLaunchRequest(BaseModel):
+    name: str = ""
+    template_id: str | None = None
+    cluster_id: str | None = None
+    platforms: list[str] = Field(default_factory=lambda: ["xiaohongshu", "douyin"])
+    modalities: list[str] = Field(default_factory=lambda: ["image_cards", "short_video"])
+    target_language: str = "zh"
+    theme: str = "coral_sunset"
+    render_infographic: bool = True
+    infographic_layout: str = "comparison_chart"
+    auto_fix_compliance: bool = True
+    auto_schedule: bool = False
+
+
+class ViralScoreRequest(BaseModel):
+    variant_id: str | None = None
+    platform: str = "xiaohongshu"
+    title: str
+    body: str
+    hashtags: list[str] = Field(default_factory=list)
+    save_record: bool = True
+
+
+class ViralHookGenerateRequest(BaseModel):
+    variant_id: str | None = None
+    platform: str = "xiaohongshu"
+    topic: str
+    current_title: str = ""
+    target_language: str = "zh"
+    count: int = 5
+
+
+class ApplyHookRequest(BaseModel):
+    title: str
+    hook_opening: str = ""
+
+
+class VibrantVisualRenderRequest(BaseModel):
+    layout: str = "radar_scorecard"  # radar_scorecard | quote_poster
+    theme: str = "coral_sunset"  # coral_sunset | azure_prism | emerald_botanical
+    title: str | None = None
+    subtitle: str = ""
+    quote: str = ""
+    dimensions: dict[str, float] = Field(default_factory=dict)
+    overall_score: float | None = None
+    watermark_text: str = ""
+    anti_dup: bool = True
+
+
+class CalendarAutoFillRequest(BaseModel):
+    days: int = 7
+    max_jobs: int = 8
+    dry_run: bool = False
+    platform: str | None = None
+
+
+class QualityRepairRequest(BaseModel):
+    actions: list[str] = Field(
+        default_factory=lambda: [
+            "unlock_stuck_jobs",
+            "clean_temp_cache",
+            "ensure_compliance_rules",
+            "ensure_builtin_templates",
+        ]
+    )
+
